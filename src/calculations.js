@@ -1,9 +1,9 @@
 export const SKILLS = [
   { id: 'assault', name: 'Натиск', symbol: '↗', hint: 'Шанс захвата территории' },
-  { id: 'resilience', name: 'Стойкость', symbol: '◇', hint: 'Защита территории' },
+  { id: 'resilience', name: 'Стойкость', symbol: '◇', boostHours: 3, hint: 'Защита территории' },
   { id: 'expansion', name: 'Экспансия', symbol: '⌘', rate: 4, hint: 'к опыту за захват' },
   { id: 'tempo', name: 'Темп', symbol: '»', rate: 5, hint: 'к опыту за движение' },
-  { id: 'income', name: 'Доход', symbol: '◈', rate: 3, hint: 'к опыту за удержание' },
+  { id: 'income', name: 'Доход', symbol: '◈', rate: 3, boostHours: 6, hint: 'к опыту за удержание' },
 ];
 export const INPUTS = [
   { id: 'territory', name: 'Территория клана', hint: 'Удерживаемые ячейки · за сутки' },
@@ -19,40 +19,55 @@ export function isInteger(value, min = 0) {
   return (typeof value === 'number' || typeof value === 'string') &&
     String(value).trim() !== '' && Number.isSafeInteger(Number(value)) && Number(value) >= min;
 }
-const BOOST_POINTS = 10;
 const HOLDING_TICKS_PER_DAY = 288;
-const BOOSTED_HOLDING_TICKS = 24;
+const BOOSTED_HOLDING_TICKS = SKILLS.find(s => s.id === 'income').boostHours * 12;
+export const BOOST_COST = 90;
+
+export function skillValues(value = 0) {
+  return Object.fromEntries(SKILLS.map(s => [s.id, value]));
+}
+export function validSkillValues(values) {
+  return SKILLS.every(s => isInteger(values?.[s.id]));
+}
+export function remainingPoints(level, skills) {
+  return SKILLS.reduce((remaining, { id }) => remaining - Number(skills[id]), Number(level) - 1);
+}
+export function nextBoostBonus(count) {
+  return Math.max(1, 7 - count);
+}
+function boostBonus(count) {
+  const firstBoosts = Math.min(count, 6);
+  return firstBoosts * (15 - firstBoosts) / 2 + Math.max(0, count - 6);
+}
 
 export function validMember(member) {
   return member && typeof member.id === 'string' && member.id.length > 0 &&
     typeof member.name === 'string' && member.name.trim().length > 0 &&
-    isInteger(member.level, 1) && SKILLS.some(s => s.id === member.skill) &&
-    (member.active === undefined || typeof member.active === 'boolean') &&
-    (member.boosted === undefined || typeof member.boosted === 'boolean');
+    isInteger(member.level, 1) && validSkillValues(member.skills) &&
+    remainingPoints(member.level, member.skills) >= 0 &&
+    (member.active === undefined || typeof member.active === 'boolean');
 }
-export function calculateClan(members, { includeBoosts = true } = {}) {
+export function calculateClan(members, { clanLevel = 1, boosts = skillValues() } = {}) {
   if (!members.every(validMember)) throw new RangeError('Некорректные данные игрока');
+  if (!isInteger(clanLevel, 1) || !validSkillValues(boosts)) throw new RangeError('Некорректные данные клана');
+
+  const active = members.filter(member => member.active !== false);
+  const lowest = active.reduce((candidate, member) =>
+    !candidate || Number(member.level) < Number(candidate.level) ? member : candidate, null);
+  const excluded = active.length > 1 && Number(lowest.level) <= 36 ? lowest : null;
+  const included = active.filter(member => member !== excluded);
   const stats = {};
-  const contributions = {};
-  for (const member of members) {
-    const points = Number(member.level) - 1 + (includeBoosts && member.boosted ? BOOST_POINTS : 0);
-    contributions[member.id] = { points, weight: 0, value: 0 };
+  const breakdown = {};
+  for (const { id } of SKILLS) {
+    const sum = included.reduce((total, member) => total + BigInt(Number(member.skills[id])), 0n);
+    const count = included.length;
+    const rounded = count ? Number(sum / BigInt(count)) : 0;
+    const base = rounded + Number(clanLevel);
+    const bonus = boostBonus(Number(boosts[id]));
+    stats[id] = base + bonus;
+    breakdown[id] = { sum, count, rounded, base, bonus };
   }
-  for (const skill of SKILLS) {
-    // Stable sort preserves roster order when effective skill values match.
-    const ranked = members.filter(m => m.active !== false && m.skill === skill.id)
-      .toSorted((a, b) => contributions[b.id].points - contributions[a.id].points);
-    let weightedPoints = 0;
-    ranked.forEach((member, index) => {
-      const weight = [100, 70, 45, 25][index] ?? 10;
-      const { points } = contributions[member.id];
-      weightedPoints += points * weight;
-      contributions[member.id] = { points, weight, value: points * weight / 100 };
-    });
-    // Truncate only the final sum, preserving each member's fractional contribution.
-    stats[skill.id] = Math.floor(weightedPoints / 100);
-  }
-  return { stats, contributions };
+  return { stats, breakdown, excludedId: excluded?.id };
 }
 export function calculateXp(inputs, stats, memberCount, baseIncome = stats.income) {
   if (!isInteger(memberCount, 1) || !INPUTS.every(f => isInteger(inputs[f.id]))) {
@@ -74,12 +89,11 @@ export function calculateXp(inputs, stats, memberCount, baseIncome = stats.incom
   result.total = Object.values(result).reduce((sum, value) => sum + value, 0);
   return result;
 }
-export function makeRecord(members, inputs, number, date = new Date()) {
-  const { stats } = calculateClan(members);
-  const { stats: baseStats } = calculateClan(members, { includeBoosts: false });
+export function makeRecord(members, inputs, number, date = new Date(), { clanLevel = 1, boosts = skillValues() } = {}) {
+  const { stats, breakdown } = calculateClan(members, { clanLevel, boosts });
   return {
     number, date: date.toISOString(), inputs: { ...inputs }, members: members.length,
-    stats, xp: calculateXp(inputs, stats, members.length, baseStats.income),
+    clanLevel, boosts: { ...boosts }, stats, xp: calculateXp(inputs, stats, members.length, breakdown.income.base),
   };
 }
 export const numberFormat = new Intl.NumberFormat('ru-RU', { maximumFractionDigits: 2 });

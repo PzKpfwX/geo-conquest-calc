@@ -16,18 +16,29 @@
     <div class="page-heading"><div><p class="eyebrow">ПЛАНИРУЙТЕ ВМЕСТЕ</p><h1>Каждое очко имеет значение.</h1><p class="intro">Соберите клан, настройте навыки и сравните получаемый опыт.</p></div><span class="page-emblem" aria-hidden="true">⬡</span></div>
     <div id="storage-warning" class="notice" role="status" hidden></div>
     <section aria-labelledby="clan-title">
-      <div class="section-heading"><div class="section-title"><span class="step">01</span><h2 id="clan-title">Ваш клан</h2><span id="member-count" class="count">0 игроков</span></div><span class="subtle desktop-only">Навыки пересчитываются автоматически</span></div>
-      <div id="stats" class="stats-grid" aria-live="polite"></div>
+      <div class="section-heading clan-heading">
+        <div class="section-title"><span class="step">01</span><h2 id="clan-title">Ваш клан</h2><label class="clan-level">Уровень<input id="clan-level" name="clanLevel" type="number" min="1" step="1" inputmode="numeric" aria-label="Уровень клана" aria-describedby="clan-level-error" required></label><span id="member-count" class="count">0 игроков</span></div>
+        <span class="subtle desktop-only">Навыки пересчитываются автоматически</span>
+        <span id="clan-level-error" class="field-error" aria-live="polite"></span>
+      </div>
+      <div class="panel clan-settings">
+        <div class="boost-heading"><h3>Усилки клана</h3><p class="subtle" id="boost-note"></p></div>
+        <div id="boost-fields" class="skill-columns boost-fields"></div>
+      </div>
+      <div id="stats" class="skill-columns stats-grid" aria-live="polite"></div>
       <div class="panel roster-panel">
-        <div class="panel-heading"><div><h3>Участники клана</h3><p>Один игрок — один навык. Только активные игроки вносят вклад в навыки клана.</p></div><button id="show-add" class="button primary" aria-expanded="false" aria-controls="add-form">+ Добавить игрока</button></div>
+        <div class="panel-heading"><div><h3>Участники клана</h3><p>Укажите личные навыки каждого игрока. В среднее входят активные участники с учётом исключения одного новичка.</p></div><button id="show-add" class="button primary" aria-expanded="false" aria-controls="add-form">+ Добавить игрока</button></div>
         <div id="roster"></div>
         <form id="add-form" class="add-form" hidden novalidate>
-          <label>Имя<input name="name" required placeholder="Имя игрока" autocomplete="off"><span class="field-error"></span></label>
-          <label>Уровень<input name="level" type="number" min="1" step="1" value="1" required inputmode="numeric"><span class="field-error"></span></label>
-          <label>Навык<select name="skill" required><option value="">Выберите навык</option></select><span class="field-error"></span></label>
+          <div class="member-identity">
+            <label>Имя<input name="name" required placeholder="Имя игрока" autocomplete="off" aria-describedby="add-name-error"><span id="add-name-error" class="field-error"></span></label>
+            <label>Уровень<input name="level" type="number" min="1" step="1" value="1" required inputmode="numeric" aria-describedby="add-level-error add-budget"><span id="add-level-error" class="field-error"></span></label>
+          </div>
+          <div id="add-skills" class="skill-fields"></div>
+          <p id="add-budget" class="budget-note" data-budget aria-live="polite"><span class="budget-caption"></span><span data-budget-value></span></p>
           <div class="form-actions"><button class="button primary" type="submit">Добавить</button><button id="cancel-add" class="button secondary" type="button">Отмена</button></div>
         </form>
-        <div class="panel-foot"><span>Навык игрока = уровень − 1</span><span>Вес вклада: <strong>100% · 70% · 45% · 25% · далее 10%</strong></span></div>
+        <div class="panel-foot"><span>На навыки доступно на одно очко меньше уровня игрока.</span><span>Если активных несколько, из среднего исключается один игрок с минимальным уровнем от 1 до 36.</span></div>
       </div>
     </section>
     <section aria-labelledby="xp-title">
@@ -36,7 +47,7 @@
         <div id="xp-fields" class="xp-fields"></div>
         <div class="calculation-aside"><span class="small-tag">УДЕРЖАНИЕ · 24 ЧАСА</span><h3>От действий<br>к результату</h3><p id="holding-note"></p><button id="calculate" class="button primary" type="submit">Расчёт <span aria-hidden="true">↗</span></button><p id="calculation-hint" class="calculation-hint"></p></div>
       </form>
-      <p class="formula-note">Территория в течение суток считается постоянной. Все усилки на «Доход» действуют одновременно в течение двух часов. Движение и захваты считаются выполненными при включённых усилках.</p>
+      <p class="formula-note">Территория в течение суток считается постоянной. Все усилки на «Доход» действуют одновременно в течение шести часов. Движение и захваты считаются выполненными при включённых усилках.</p>
     </section>
     <section aria-labelledby="history-title">
       <div class="section-heading"><div class="section-title"><span class="step">03</span><h2 id="history-title">Журнал расчётов</h2><span id="history-count" class="count">0</span></div><button id="clear-history" class="button text-button" disabled>Очистить журнал</button></div>
